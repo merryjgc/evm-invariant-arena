@@ -35,7 +35,7 @@ jobs:
 
       - name: Create Python 3.12 venv and install evm-invariant-arena (verifiers v1)
         run: |
-          uv venv --python 3.12 .venv
+          uv venv --clear --python 3.12 .venv
           uv pip install --python .venv/bin/python -e .
 
       - name: Run official vf-validate (isolated two-container Gold + Noop across all classes)
