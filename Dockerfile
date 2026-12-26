@@ -1,12 +1,12 @@
 # Reproducible offline sandbox image for `evm-invariant-arena` (`v0.4.2`).
 # Multi-arch (linux/amd64 & linux/arm64): bundles pinned Foundry stable (`forge`, `solc 0.8.24`
-# pre-cached & world-readable) plus Python 3.11 (Debian Bookworm) + Halmos 0.2.6 + Z3 4.15.4.0
-# so isolated grading runs 100% offline (`network.allow = []`, zero egress).
+# pre-cached & world-readable) plus Python 3.12 (Debian Trixie, glibc 2.41) + Halmos 0.2.6 + Z3 5.5.0.0
+# so isolated grading runs 100% offline (`network.allow = []`, zero egress) with fast Z3 5.x solving.
 # Built & published via `.github/workflows/publish-arena-image.yml` to GHCR (`ghcr.io/<handle>/evm-invariant-arena:0.4.2`).
 
 FROM ghcr.io/foundry-rs/foundry:stable AS foundry
 
-FROM python:3.11-slim-bookworm
+FROM python:3.12-slim-trixie
 
 ENV DEBIAN_FRONTEND=noninteractive \
     NO_COLOR=1 \
@@ -20,7 +20,7 @@ COPY --from=foundry /usr/local/bin/anvil /usr/local/bin/anvil
 
 # Install Halmos 0.2.6 inside a dedicated venv (/opt/halmos-venv) because halmos.config.find_z3_path()
 # resolves the `z3` binary strictly relative to a virtual environment (sys.prefix != sys.base_prefix).
-# Uses glibc-2.36-compatible z3-solver 4.15.4.0 and rich <14 before installing halmos --no-deps.
+# Debian Trixie (glibc 2.41) unlocks fast prebuilt Z3 5.5.0.0 wheels on both linux/amd64 and linux/arm64.
 RUN apt-get update -qq \
     && apt-get install -y --no-install-recommends ca-certificates git libudev1 \
     && rm -rf /var/lib/apt/lists/* \
@@ -32,7 +32,7 @@ RUN apt-get update -qq \
         "xxhash>=3.5.0" \
         "psutil>=6.1.0" \
         "rich>=13.9.4,<14.0.0" \
-        "z3-solver==4.15.4.0" \
+        "z3-solver==5.5.0.0" \
     && /opt/halmos-venv/bin/pip install --no-cache-dir --no-deps "halmos==0.2.6" \
     && if [ ! -x /opt/halmos-venv/bin/z3 ]; then \
          Z3_BIN="$(find /opt/halmos-venv -type f -name z3 | head -n 1)"; \
