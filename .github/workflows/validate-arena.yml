@@ -1,0 +1,83 @@
+name: Validate Arena Container End-to-End (vf-validate Docker)
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Number of tasks to validate (1..20)"
+        required: true
+        default: "20"
+      concurrency:
+        description: "Max concurrent sandboxes"
+        required: true
+        default: "2"
+
+permissions:
+  contents: read
+
+jobs:
+  vf-validate-docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout clean-room arena repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pre-pull public GHCR multi-arch sandbox image (linux/amd64)
+        run: |
+          docker pull ghcr.io/merryjgc/evm-invariant-arena:0.4.2
+          docker run --rm ghcr.io/merryjgc/evm-invariant-arena:0.4.2 sh -c "forge --version && halmos --version && test -x /opt/svm/0.8.24/solc-0.8.24"
+
+      - name: Create Python 3.12 venv and install evm-invariant-arena (verifiers v1)
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv/bin/python -e .
+
+      - name: Run official vf-validate (isolated two-container Gold + Noop across all classes)
+        run: |
+          LIMIT="${{ github.event.inputs.limit || '20' }}"
+          CONCURRENCY="${{ github.event.inputs.concurrency || '2' }}"
+          set +e
+          .venv/bin/vf-validate evm-invariant-arena \
+            --runtime.type docker \
+            -n "${LIMIT}" \
+            -c "${CONCURRENCY}" \
+            -o vf-validate-out
+          VF_RC=$?
+          set -e
+          SUMMARY_PATH="$(find vf-validate-out -name summary.json | head -n 1)"
+          RESULTS_PATH="$(find vf-validate-out -name results.jsonl | head -n 1)"
+          LOG_PATH="$(find vf-validate-out -name validate.log | head -n 1)"
+          echo "=== vf-validate exit code: ${VF_RC} ==="
+          if [ -n "${SUMMARY_PATH}" ]; then
+            echo "=== summary.json ==="
+            cat "${SUMMARY_PATH}"
+          fi
+          if [ -n "${RESULTS_PATH}" ]; then
+            echo "=== results.jsonl ==="
+            cat "${RESULTS_PATH}"
+          fi
+          if [ "${VF_RC}" -ne 0 ] && [ -n "${LOG_PATH}" ]; then
+            echo "=== tail validate.log ==="
+            tail -n 150 "${LOG_PATH}"
+          fi
+          test "${VF_RC}" -eq 0
+          .venv/bin/python - "${SUMMARY_PATH}" "${LIMIT}" <<'PY'
+          import json, sys
+          summary = json.loads(open(sys.argv[1], encoding="utf-8").read())
+          expected = int(sys.argv[2])
+          out = summary.get("outcomes", {})
+          checks = summary.get("checks", {})
+          print("PARSED_OUTCOMES:", out)
+          print("PARSED_CHECKS:", checks)
+          assert out.get("valid") == expected, f"Expected valid={expected}, got {out}"
+          assert out.get("invalid", 0) == 0, f"Unexpected invalid tasks: {out}"
+          assert out.get("error", 0) == 0, f"Unexpected error tasks: {out}"
+          assert out.get("timeout", 0) == 0, f"Unexpected timeout tasks: {out}"
+          print(f"VF_VALIDATE_ALL_GREEN: {expected}/{expected} Gold=1.0 & Noop=0.0")
+          PY
