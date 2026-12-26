@@ -1,0 +1,36 @@
+# Ready-to-run Prime Intellect `verifiers.v1` evaluation config for `evm-invariant-arena` (`v0.4.2`).
+# Uses an open-weight model route (zero OpenAI/Anthropic dependencies) and strict isolated offline grading.
+#
+# Before `prime env push`, publish the multi-arch (linux/amd64,linux/arm64) image via
+# `.github/workflows/publish-arena-image.yml`:
+#   uv run vf-validate evm-invariant-arena --runtime.type prime -n 20
+#   prime env push
+#
+# Full evaluation run across all 20 classes:
+#   uv run vf-run @ eval.toml
+
+model = "Qwen/Qwen3-32B"
+
+[env.taskset]
+id = "evm-invariant-arena"
+start_seed = 101
+image = "ghcr.io/merryjgc/evm-invariant-arena:0.4.2"
+
+[select]
+limit = 20
+
+[env.agent.harness]
+id = "bash"
+
+[env.agent.runtime]
+type = "prime"
+cpu = 2
+memory = 4
+
+[env.agent.scoring]
+mode = "isolated"
+
+[env.agent.scoring.runtime]
+type = "prime"
+cpu = 2
+memory = 4

@@ -1,0 +1,28 @@
+[project]
+name = "evm-invariant-arena"
+version = "0.4.2"
+description = "Zero-contamination 20-class EVM formal verification & defensive patch RL environment (INFINITE=True, P0-hardened isolated 5-Gate Halmos Z3 + Foundry Fuzz-Liveness grader, Apache-2.0)."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+tags = [
+    "security",
+    "smart-contracts",
+    "evm",
+    "formal-verification",
+    "solidity",
+    "sandbox",
+    "isolated",
+    "infinite",
+    "v1",
+]
+dependencies = [
+    "verifiers>=0.5.2",
+]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["evm_invariant_arena"]
