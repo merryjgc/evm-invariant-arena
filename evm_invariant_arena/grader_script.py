@@ -845,9 +845,10 @@ def _run_halmos(
         errors = len(re.findall(r"^\[ERROR\]\s+check_[A-Za-z0-9_]+\(", stdout_clean, flags=re.MULTILINE))
 
         if "Traceback (most recent call last):" in stdout_clean or "Traceback (most recent call last):" in stderr_clean:
+            combined_tail = (stderr_clean + "\n" + stdout_clean).strip()[-1000:]
             raise RuntimeError(
                 f"HALMOS_INTERNAL_TRACEBACK (rc={proc.returncode}, contract={contract_name}, fn={function_name}): "
-                f"{(stderr_clean + '\n' + stdout_clean).strip()[-1000:]}"
+                f"{combined_tail}"
             )
         if proc.returncode not in (0, 1) or (passed + failed + errors == 0):
             raise RuntimeError(
