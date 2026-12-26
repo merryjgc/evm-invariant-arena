@@ -38,6 +38,39 @@ jobs:
           uv venv --clear --python 3.12 .venv
           uv pip install --python .venv/bin/python -e .
 
+      - name: Direct single-case diagnostic inside offline GHCR container
+        run: |
+          .venv/bin/python - <<'PY'
+          import pathlib, shutil, subprocess, tempfile
+          from evm_invariant_arena.arena import mutate_task_seed
+          from evm_invariant_arena.calibration import build_gold_submission
+          mt = mutate_task_seed("case1_vault", 101)
+          prop, patch = build_gold_submission("case1_vault", mt.mutated_source)
+          with tempfile.TemporaryDirectory() as td:
+              p = pathlib.Path(td)
+              bdir = p / "benchmarks"
+              shutil.copytree("evm_invariant_arena/data/benchmarks", bdir)
+              (bdir / mt.rel_path).write_text(mt.mutated_source, encoding="utf-8")
+              (p / "prop.sol").write_text(prop, encoding="utf-8")
+              (p / "patch.sol").write_text(patch, encoding="utf-8")
+              cmd = [
+                  "docker", "run", "--rm", "--network=none",
+                  "-v", f"{pathlib.Path.cwd()}:/repo:ro",
+                  "-v", f"{td}:/sub:ro",
+                  "ghcr.io/merryjgc/evm-invariant-arena:0.4.2",
+                  "python3", "/repo/evm_invariant_arena/grader_script.py",
+                  "--case-id", "case1_vault",
+                  "--benchmarks-dir", "/sub/benchmarks",
+                  "--property-file", "/sub/prop.sol",
+                  "--patch-file", "/sub/patch.sol",
+                  "--timeout", "120",
+              ]
+              proc = subprocess.run(cmd, capture_output=True, text=True)
+              print("DIRECT_DOCKER_RC=", proc.returncode)
+              print("DIRECT_DOCKER_STDOUT=", proc.stdout)
+              print("DIRECT_DOCKER_STDERR=", proc.stderr)
+          PY
+
       - name: Run official vf-validate (isolated two-container Gold + Noop across all classes)
         run: |
           LIMIT="${{ github.event.inputs.limit || '20' }}"
@@ -45,6 +78,7 @@ jobs:
           set +e
           .venv/bin/vf-validate evm-invariant-arena \
             --runtime.type docker \
+            -v \
             -n "${LIMIT}" \
             -c "${CONCURRENCY}" \
             -o vf-validate-out
@@ -62,9 +96,9 @@ jobs:
             echo "=== results.jsonl ==="
             cat "${RESULTS_PATH}"
           fi
-          if [ "${VF_RC}" -ne 0 ] && [ -n "${LOG_PATH}" ]; then
+          if [ -n "${LOG_PATH}" ]; then
             echo "=== tail validate.log ==="
-            tail -n 150 "${LOG_PATH}"
+            tail -n 120 "${LOG_PATH}"
           fi
           test "${VF_RC}" -eq 0
           .venv/bin/python - "${SUMMARY_PATH}" "${LIMIT}" <<'PY'
