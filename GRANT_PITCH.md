@@ -48,10 +48,13 @@ Existing smart-contract benchmarks suffer from four structural flaws:
 | 20 | `case20_cross_protocol_stale_share` | `YieldVaultUpsilon` + `CreditMarketUpsilon` | **Cross-protocol** stale cached share collateral value after vault drawdown | `COLLATERAL_LTV_BPS` |
 
 ## Upstream `verifiers v0.5.2+` & `prime env push` Technical Compliance
+- **Public Clean-Room Repository (Apache-2.0):** https://github.com/merryjgc/evm-invariant-arena
+- **Public Multi-Arch Offline Sandbox Image (`linux/amd64` + `linux/arm64`):** `ghcr.io/merryjgc/evm-invariant-arena:0.4.2` (`python:3.12-slim-trixie`, Foundry + pre-cached offline `solc 0.8.24`, Halmos `0.2.6` in `/opt/halmos-venv`, Z3 `5.5.0.0`).
+- **Live Public End-to-End `vf-validate` Docker Proof (`20/20`):** https://github.com/merryjgc/evm-invariant-arena/actions/runs/51959189647 — **`20/20` `valid_rate = 1.0`** (`Gold = 20/20 @ 1.0`, `Noop = 20/20 @ 0.0`, `0` errors, `0` timeouts, `4m 44s` in isolated two-container `network.allow = []` grading).
 - Exports **exact single top-level component** `EvmInvariantTaskset` via `__all__ = ["EvmInvariantTaskset"]` (verified against `prime_cli.utils.hub_components` static AST detector and `verifiers.v1.utils.loaders._plugin_class`).
 - Declares `dependencies = ["verifiers>=0.5.2"]`, `requires = ["hatchling>=1.26"]`, and Hub `tags` so `prime env push` publishes natively as `verifiers v1`.
 - Stages a compilable offline Foundry workspace under `/app/` in `setup()`, packs private `/tests/benchmarks` as a single `tar.gz` in `stage_verifier()`, enforces strict `ScoringConfig(mode="isolated", network=OFFLINE_NETWORK)` with `Artifact(source="/app/output", required=False)`, handles `SandboxError` cleanly, and validates end-to-end via `vf.collect(...)` + `vf.grade_submission(self, trace, runtime)`.
-- Ships with multi-arch pinned offline `Dockerfile` + GitHub Actions GHCR build workflow (`linux/amd64,linux/arm64`) and `eval.toml`.
+- Ships with multi-arch pinned offline `Dockerfile`, GitHub Actions GHCR build + `vf-validate` Docker CI workflows, and `eval.toml`.
 
 ## Target Grant Tier ($2,000–$5,000+) & Optional Follow-On
 - **Delivered Now (`v0.4.2`):** 20 clean-room DeFi classes (incl. 4 multi-contract cross-protocol architectures), `INFINITE = True`, red-team-hardened in-sandbox 5-Gate Halmos Z3 + Foundry isolated grader (21 smoke tests + 40 per-case deterministic & fuzz-liveness patched regressions + ABI parity + `uint160`/crash hardening), multi-arch GHCR `Dockerfile`, `eval.toml`, and Apache-2.0 provenance attestation.
