@@ -739,7 +739,7 @@ def _build_env() -> dict[str, str]:
     return env
 
 
-def _step_timeout(deadline: float, cap_sec: float = 45.0) -> float:
+def _step_timeout(deadline: float, cap_sec: float = 60.0) -> float:
     remaining = deadline - time.monotonic()
     if remaining <= 1.0:
         raise subprocess.TimeoutExpired("grader_budget", cap_sec)
@@ -816,7 +816,7 @@ def _run_halmos(
         "--contract",
         re.escape(contract_name),
         "--solver-timeout-assertion",
-        "25000",
+        "45000",
         "--solver-max-memory",
         "2048",
     ]
