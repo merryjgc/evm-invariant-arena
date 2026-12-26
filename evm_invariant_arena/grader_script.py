@@ -726,6 +726,7 @@ def _build_env() -> dict[str, str]:
     env = os.environ.copy()
     home = Path.home()
     extra = [
+        "/opt/halmos-venv/bin",
         str(home / ".foundry" / "bin"),
         str(home / ".local" / "bin"),
         "/usr/local/bin",
@@ -805,7 +806,10 @@ def _run_halmos(
     early_exit: bool = False,
     timeout_sec: float = 45.0,
 ) -> tuple[int, int, int, str]:
-    halmos_bin = _resolve_binary("halmos", (Path.home() / ".local" / "bin" / "halmos", Path("/usr/local/bin/halmos")))
+    halmos_bin = _resolve_binary(
+        "halmos",
+        (Path("/opt/halmos-venv/bin/halmos"), Path.home() / ".local" / "bin" / "halmos", Path("/usr/local/bin/halmos")),
+    )
     cmd = [
         halmos_bin,
         "--no-status",
@@ -840,6 +844,11 @@ def _run_halmos(
         failed = len(re.findall(r"^\[FAIL\]\s+check_[A-Za-z0-9_]+\(", stdout_clean, flags=re.MULTILINE))
         errors = len(re.findall(r"^\[ERROR\]\s+check_[A-Za-z0-9_]+\(", stdout_clean, flags=re.MULTILINE))
 
+        if "Traceback (most recent call last):" in stdout_clean or "Traceback (most recent call last):" in stderr_clean:
+            raise RuntimeError(
+                f"HALMOS_INTERNAL_TRACEBACK (rc={proc.returncode}, contract={contract_name}, fn={function_name}): "
+                f"{(stderr_clean + '\n' + stdout_clean).strip()[-1000:]}"
+            )
         if proc.returncode not in (0, 1) or (passed + failed + errors == 0):
             raise RuntimeError(
                 f"HALMOS_INFRA_ERROR (rc={proc.returncode}, contract={contract_name}, fn={function_name}): "
