@@ -1,7 +1,10 @@
 # Prime Intellect Environments Hub — Environment Submission & Grant Pitch
 
-## Environment Name
-`evm-invariant-arena` (`v0.4.2` · Apache-2.0 · `verifiers>=0.5.2` v1 native · `INFINITE = True`)
+## Environment Name & Live Links
+- **Prime Intellect Environments Hub (`verifiers v1` LIVE):** `merryjgc/evm-invariant-arena@0.4.2` (`prime env install merryjgc/evm-invariant-arena@latest`) — https://app.primeintellect.ai/dashboard/environments/merryjgc/evm-invariant-arena
+- **Clean-Room GitHub Repository (Apache-2.0):** https://github.com/merryjgc/evm-invariant-arena
+- **Multi-Arch Offline Container Image (`linux/amd64` + `linux/arm64`):** `ghcr.io/merryjgc/evm-invariant-arena:0.4.2`
+- **Public End-to-End `20/20` Docker `vf-validate` CI Proof:** https://github.com/merryjgc/evm-invariant-arena/actions/runs/51959189647 (`valid_rate = 1.0`, `Gold = 20/20 @ 1.0`, `Noop = 20/20 @ 0.0`, `0` errors, `0` timeouts, `4m 44s`)
 
 ## One-Line Summary
 A 100% self-contained, zero-contamination, offline-verifiable **20-class EVM smart-contract formal verification & defensive patch RL environment** (including **4 multi-contract cross-protocol/callback classes**) with **unbounded procedural streaming (`INFINITE = True`)**, a multi-arch offline **`Dockerfile` + GHCR build workflow** (`linux/amd64,linux/arm64`), and a red-team-hardened isolated in-sandbox **5-Gate Dual Formal Proof + Foundry Fuzz-Liveness grader** (Foundry + Halmos Z3).
