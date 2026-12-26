@@ -12,18 +12,20 @@ ENV DEBIAN_FRONTEND=noninteractive \
     NO_COLOR=1 \
     TERM=dumb \
     PYTHONUNBUFFERED=1 \
-    PATH="/usr/local/bin:/root/.local/bin:${PATH}"
+    PATH="/opt/halmos-venv/bin:/usr/local/bin:/root/.local/bin:${PATH}"
 
 COPY --from=foundry /usr/local/bin/forge /usr/local/bin/forge
 COPY --from=foundry /usr/local/bin/cast /usr/local/bin/cast
 COPY --from=foundry /usr/local/bin/anvil /usr/local/bin/anvil
 
-# Install Halmos 0.2.6 runtime dependencies explicitly with glibc-2.36-compatible z3-solver 4.15.4.0
-# and rich <14 before installing halmos --no-deps (avoids pip ResolutionImpossible on z3-solver==4.12.6.0).
+# Install Halmos 0.2.6 inside a dedicated venv (/opt/halmos-venv) because halmos.config.find_z3_path()
+# resolves the `z3` binary strictly relative to a virtual environment (sys.prefix != sys.base_prefix).
+# Uses glibc-2.36-compatible z3-solver 4.15.4.0 and rich <14 before installing halmos --no-deps.
 RUN apt-get update -qq \
     && apt-get install -y --no-install-recommends ca-certificates git libudev1 \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir \
+    && python3 -m venv /opt/halmos-venv \
+    && /opt/halmos-venv/bin/pip install --no-cache-dir \
         "sortedcontainers>=2.4.0" \
         "toml>=0.10.2" \
         "eth_hash[pysha3]>=0.7.0" \
@@ -31,15 +33,26 @@ RUN apt-get update -qq \
         "psutil>=6.1.0" \
         "rich>=13.9.4,<14.0.0" \
         "z3-solver==4.15.4.0" \
-    && pip install --no-cache-dir --no-deps "halmos==0.2.6"
+    && /opt/halmos-venv/bin/pip install --no-cache-dir --no-deps "halmos==0.2.6" \
+    && if [ ! -x /opt/halmos-venv/bin/z3 ]; then \
+         Z3_BIN="$(find /opt/halmos-venv -type f -name z3 | head -n 1)"; \
+         test -n "${Z3_BIN}" && chmod +x "${Z3_BIN}" && ln -sfn "${Z3_BIN}" /opt/halmos-venv/bin/z3; \
+       fi \
+    && /opt/halmos-venv/bin/python -c "from halmos.config import find_z3_path; p = find_z3_path(); print('HALMOS_Z3_PATH=', p); assert p is not None and p.is_file()" \
+    && /opt/halmos-venv/bin/z3 --version \
+    && chmod -R a+rX /opt/halmos-venv
 
 # Pre-warm solc 0.8.24 compiler cache inside the image under XDG_DATA_HOME=/opt (`/opt/svm`)
-# so svm-rs resolves the cached binary offline under BOTH root and any non-root agent_user.
+# and prove live Z3 counterexample solving in Halmos on BOTH linux/amd64 and linux/arm64.
 ENV XDG_DATA_HOME=/opt
-RUN mkdir -p /tmp/warmup/src /opt/svm \
-    && printf '[profile.default]\nsrc = "src"\nsolc_version = "0.8.24"\nevm_version = "paris"\n' > /tmp/warmup/foundry.toml \
-    && printf '// SPDX-License-Identifier: MIT\npragma solidity 0.8.24;\ncontract Warmup { uint256 public x = 1; }\n' > /tmp/warmup/src/Warmup.sol \
-    && cd /tmp/warmup && forge build && cd / && rm -rf /tmp/warmup \
+RUN mkdir -p /tmp/warmup/src /tmp/warmup/test /opt/svm \
+    && printf '[profile.default]\nsrc = "src"\nsolc_version = "0.8.24"\nevm_version = "paris"\nast = true\nbuild_info = true\n' > /tmp/warmup/foundry.toml \
+    && printf '// SPDX-License-Identifier: MIT\npragma solidity 0.8.24;\ncontract Warmup { function check_z3_alive(uint256 x) public pure { assert(x != 42); } }\n' > /tmp/warmup/test/Warmup.t.sol \
+    && cd /tmp/warmup && forge build \
+    && (halmos --no-status --contract Warmup --solver-timeout-assertion 15000 2>&1 | tee /tmp/halmos_warmup.log || true) \
+    && sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' /tmp/halmos_warmup.log | grep -q '^\[FAIL\] check_z3_alive(' \
+    && ! grep -q 'Traceback (most recent call last):' /tmp/halmos_warmup.log \
+    && cd / && rm -rf /tmp/warmup /tmp/halmos_warmup.log \
     && if [ -d /root/.svm ] && [ ! -L /root/.svm ]; then cp -a /root/.svm/. /opt/svm/ && rm -rf /root/.svm; fi \
     && ln -sfn /opt/svm /root/.svm \
     && test -x /opt/svm/0.8.24/solc-0.8.24 \
