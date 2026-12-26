@@ -39,7 +39,7 @@ ENV XDG_DATA_HOME=/opt
 RUN mkdir -p /tmp/warmup/src /opt/svm \
     && printf '[profile.default]\nsrc = "src"\nsolc_version = "0.8.24"\nevm_version = "paris"\n' > /tmp/warmup/foundry.toml \
     && printf '// SPDX-License-Identifier: MIT\npragma solidity 0.8.24;\ncontract Warmup { uint256 public x = 1; }\n' > /tmp/warmup/src/Warmup.sol \
-    && cd /tmp/warmup && forge build && rm -rf /tmp/warmup \
+    && cd /tmp/warmup && forge build && cd / && rm -rf /tmp/warmup \
     && if [ -d /root/.svm ] && [ ! -L /root/.svm ]; then cp -a /root/.svm/. /opt/svm/ && rm -rf /root/.svm; fi \
     && ln -sfn /opt/svm /root/.svm \
     && test -x /opt/svm/0.8.24/solc-0.8.24 \
